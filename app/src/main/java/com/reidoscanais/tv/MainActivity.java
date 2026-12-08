@@ -196,7 +196,25 @@ public class MainActivity extends Activity {
       if(!p.equals("Favoritos")){
         main.addView(label(p+" · "+countCat(p)+" canal(is)",14,muted));
         if(p.equals("Todos")){
+          EditText search=new EditText(this);
+          search.setSingleLine(true);
+          search.setHint("Pesquisar canais...");
+          search.setHintTextColor(muted);
+          search.setTextColor(textC);
+          search.setTextSize(16);
+          search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+          search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+          search.setBackground(shape(bg2,border));
+          search.setPadding(d(14),d(8),d(14),d(8));
+          LinearLayout.LayoutParams searchLp=new LinearLayout.LayoutParams(-1,d(48));
+          searchLp.setMargins(d(4),d(4),d(4),d(12));
+          main.addView(search,searchLp);
           LinearLayout g=column();main.addView(g);grid(g,"");
+          search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){grid(g,s.toString());}
+            public void afterTextChanged(Editable e){}
+          });
         }else{
           rail(main,p);
         }
