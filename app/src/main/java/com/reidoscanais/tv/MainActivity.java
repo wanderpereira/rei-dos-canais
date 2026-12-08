@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
   }
   Button button(String s,int color,Runnable action){
     Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setAllCaps(false);
-    b.setFocusable(true);b.setBackground(shape(color,false));
+    b.setTextSize(15);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(d(8),d(4),d(8),d(4));b.setGravity(Gravity.CENTER);b.setFocusable(true);b.setBackground(shape(color,false));
     b.setOnFocusChangeListener((v,f)->{b.setBackground(shape(color,f));b.animate().scaleX(f?1.05f:1f).scaleY(f?1.05f:1f).setDuration(150).start();});
     b.setOnClickListener(v->action.run());return b;
   }
@@ -72,10 +72,10 @@ public class MainActivity extends Activity {
     root.addView(label("♛  REI DOS CANAIS   ·   ANDROID TV",23,gold));
     LinearLayout body=new LinearLayout(this);
     root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-    nav=column();body.addView(nav,new LinearLayout.LayoutParams(d(145),-1));
+    ScrollView menuScroll=new ScrollView(this);body.addView(menuScroll,new LinearLayout.LayoutParams(d(175),-1));nav=column();menuScroll.addView(nav);
     for(String m:new String[]{"Início","TV ao vivo","Esportes","Filmes","Séries","Programação","Favoritos","Pesquisar","Configurações"}){
       Button b=button(m,m.equals(p)?0xff77602d:0xff23242d,()->show(m));
-      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1);
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,d(42));
       lp.setMargins(0,d(3),d(10),d(3));nav.addView(b,lp);
     }
     ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
@@ -142,7 +142,13 @@ public class MainActivity extends Activity {
     main.addView(button("Voltar",0xff33343b,()->show(page)));play.requestFocus();
   }
   void play(){
-    playing=true;video=new VideoView(this);setContentView(video);
+    playing=true;LinearLayout screen=column();screen.setBackgroundColor(Color.BLACK);setContentView(screen);
+    screen.addView(button("Voltar ao catálogo",0xff33343b,()->show(page)));
+    TextView loading=label("Carregando vídeo de teste...",18,Color.WHITE);screen.addView(loading);
+    video=new VideoView(this);screen.addView(video,new LinearLayout.LayoutParams(-1,0,1));
+    final VideoView active=video;
+    video.setOnPreparedListener(mp->{loading.setVisibility(View.GONE);mp.start();});
+    video.postDelayed(()->{if(video==active&&loading.getVisibility()==View.VISIBLE)loading.setText("Vídeo ainda indisponível. Volte ao catálogo e tente novamente.");},15000);
     video.setVideoURI(Uri.parse("https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"));
     MediaController controls=new MediaController(this);controls.setAnchorView(video);
     video.setMediaController(controls);
