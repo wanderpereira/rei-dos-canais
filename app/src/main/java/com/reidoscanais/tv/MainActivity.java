@@ -16,11 +16,39 @@ public class MainActivity extends Activity {
   String[] names={"Arena Sports","Cine Max","News 24","Mundo Kids","Nature","Music Live","Studio Series","Cinema Classics","Drama Studio"};
   String[] cats={"Esportes","Filmes","Notícias","Infantil","Documentários","Música","Séries","Filmes","Séries"};
   int[] colors={0xff1e563c,0xff4c2e60,0xff234d78,0xff98652b,0xff35594c,0xff73334e,0xff33445e,0xff634329,0xff54334d};
+  String[] ids, current, next;
+  String status="Carregando catálogo...";
   boolean playing=false;
+  void loadCatalog(){
+    new Thread(()->{
+      java.net.HttpURLConnection c=null;
+      try{
+        c=(java.net.HttpURLConnection)new java.net.URL("https://api.reidoscanais.love/channels").openConnection();
+        c.setConnectTimeout(10000);c.setReadTimeout(15000);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>8000000)throw new java.io.IOException("Catálogo muito grande");}}
+        org.json.JSONArray a=new org.json.JSONObject(out.toString("UTF-8")).getJSONArray("data");
+        int n=a.length();if(n==0)throw new java.io.IOException("Catálogo vazio");
+        String[] nn=new String[n],cc=new String[n],ii=new String[n],now=new String[n],later=new String[n];int[] co=new int[n];
+        for(int i=0;i<n;i++){org.json.JSONObject x=a.getJSONObject(i);nn[i]=x.optString("name");cc[i]=x.optString("category");ii[i]=x.optString("id",nn[i]);co[i]=0xff30303a;
+          org.json.JSONObject ep=x.optJSONObject("epg");org.json.JSONObject cur=ep==null?null:ep.optJSONObject("current"),nx=ep==null?null:ep.optJSONObject("next");
+          now[i]=cur==null?"":cur.optString("title");later[i]=nx==null?"":nx.optString("title");
+        }
+        runOnUiThread(()->{if(isFinishing()||isDestroyed())return;names=nn;cats=cc;ids=ii;current=now;next=later;colors=co;status="Catálogo atualizado";if(!playing)show(page);});
+      }catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;status="API indisponível · catálogo demonstrativo";if(!playing)show(page);});}
+      finally{if(c!=null)c.disconnect();}
+    }).start();
+  }
+  boolean matches(int i,String category){
+    String c=cats[i].toLowerCase(java.util.Locale.ROOT),k=category.toLowerCase(java.util.Locale.ROOT);
+    return c.equals(k)||((k.equals("filmes")||k.equals("séries"))&&c.contains("filmes")&&c.contains("séries"));
+  }
+  String key(int i){return ids==null?"fav"+i:"channel:"+ids[i];}
+
   VideoView video;
 
   int d(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
-  @Override public void onCreate(Bundle b){super.onCreate(b);show("Início");}
+  @Override public void onCreate(Bundle b){super.onCreate(b);show("Início");loadCatalog();}
   TextView label(String s,int size,int color){
     TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
     t.setPadding(d(12),d(8),d(12),d(8));return t;
@@ -36,7 +64,7 @@ public class MainActivity extends Activity {
     b.setOnFocusChangeListener((v,f)->{b.setBackground(shape(color,f));b.animate().scaleX(f?1.05f:1f).scaleY(f?1.05f:1f).setDuration(150).start();});
     b.setOnClickListener(v->action.run());return b;
   }
-  boolean favorite(int i){return getPreferences(0).getBoolean("fav"+i,false);}
+  boolean favorite(int i){return getPreferences(0).getBoolean(key(i),false);}
   void show(String p){
     if(video!=null){video.stopPlayback();video=null;}
     playing=false;page=p;root=column();root.setBackgroundColor(bg);
@@ -52,9 +80,11 @@ public class MainActivity extends Activity {
     }
     ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     main=column();scroll.addView(main);
+    main.addView(label(status,14,gold));
     main.addView(label(p.equals("Início")?"Seu próximo canal está aqui.":p,25,Color.WHITE));
     if(p.equals("Configurações")){
-      main.addView(label("Versão 1.1 · Catálogo demonstrativo · Vídeo público de teste",18,Color.WHITE));
+      main.addView(label("Versão 1.1 · Catálogo e EPG · Vídeo público de teste",18,Color.WHITE));
+      main.addView(button("Atualizar catálogo",0xff33343b,()->loadCatalog()));
     } else if(p.equals("Pesquisar")){
       EditText e=new EditText(this);e.setSingleLine();e.setHint("Nome ou categoria");main.addView(e);
       LinearLayout results=column();main.addView(results);cards(results,"");
@@ -74,15 +104,15 @@ public class MainActivity extends Activity {
         for(String category:new String[]{"Esportes","Filmes","Séries","Documentários"}){main.addView(label(category,22,Color.WHITE));rail(main,category);}
       }else if(p.equals("Esportes")||p.equals("Filmes")||p.equals("Séries")){
         main.addView(label("Em destaque",22,gold));rail(main,p);
-      }else{main.addView(label("Canais demonstrativos",16,gold));cards(main,"");}
+      }else{main.addView(label("Canais",16,gold));cards(main,"");}
     }
     nav.getChildAt(0).requestFocus();
   }
   void rail(LinearLayout parent,String category){
     HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.setClipChildren(false);
     LinearLayout row=new LinearLayout(this);row.setClipChildren(false);row.setPadding(d(8),d(8),d(8),d(8));scroll.addView(row);parent.addView(scroll);
-    for(int i=0;i<names.length;i++){if(!cats[i].equals(category))continue;final int index=i;
-      Button b=button(names[i]+"\\n"+cats[i]+(favorite(i)?" ★":""),colors[i],()->detail(index));
+    for(int i=0;i<names.length;i++){if(!matches(i,category))continue;final int index=i;
+      Button b=button(names[i]+"\n"+cats[i]+(favorite(i)?" ★":""),colors[i],()->detail(index));
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(d(210),d(118));lp.setMargins(d(6),d(6),d(6),d(6));row.addView(b,lp);
     }
   }
@@ -92,7 +122,7 @@ public class MainActivity extends Activity {
     for(int i=0;i<names.length;i++){
       if(page.equals("Favoritos")&&!favorite(i)
           ||page.equals("Esportes")&&!cats[i].equals("Esportes")
-          ||!(names[i]+cats[i]).toLowerCase().contains(q.toLowerCase()))continue;
+          ||!(names[i]+cats[i]+(current==null?"":current[i])).toLowerCase().contains(q.toLowerCase()))continue;
       final int index=i;
       if(count++%3==0){row=new LinearLayout(this);parent.addView(row);}
       Button b=button(names[i]+"\n"+cats[i]+(favorite(i)?" ★":""),colors[i],()->detail(index));
@@ -103,10 +133,11 @@ public class MainActivity extends Activity {
   }
   void detail(int i){
     main.removeAllViews();main.addView(label(names[i],28,gold));
-    main.addView(label("Canal fictício · Reprodução de vídeo público de demonstração",16,Color.WHITE));
+    main.addView(label(cats[i]+" · Reprodução demonstrativa",16,Color.WHITE));
+    if(current!=null){main.addView(label("Agora: "+current[i],20,Color.WHITE));main.addView(label("A seguir: "+next[i],18,Color.WHITE));}
     Button play=button("▶ Reproduzir demonstração",0xff33343b,()->play());main.addView(play);
     main.addView(button(favorite(i)?"Remover favorito":"Adicionar favorito",0xff33343b,()->{
-      getPreferences(0).edit().putBoolean("fav"+i,!favorite(i)).apply();detail(i);
+      getPreferences(0).edit().putBoolean(key(i),!favorite(i)).apply();detail(i);
     }));
     main.addView(button("Voltar",0xff33343b,()->show(page)));play.requestFocus();
   }
