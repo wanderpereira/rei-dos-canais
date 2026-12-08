@@ -23,6 +23,11 @@ public class MainActivity extends Activity {
   String[] names={"Carregando..."},cats={"..."},ids,desc,logo,current,next,nowTime,nextTime,quality,embed,altEmbed;
   String status="Carregando catálogo...";
   boolean playing=false;
+  boolean tv;
+  boolean isAndroidTV(){
+    android.app.UiModeManager m=(android.app.UiModeManager)getSystemService(UI_MODE_SERVICE);
+    return (m!=null && m.getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) || getPackageManager().hasSystemFeature("android.software.leanback");
+  }
 
   java.util.HashMap<String,Bitmap> imgCache=new java.util.HashMap<>();
   final java.util.concurrent.ExecutorService logoExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
@@ -89,7 +94,7 @@ public class MainActivity extends Activity {
   android.webkit.WebChromeClient.CustomViewCallback customCb;
 
   int d(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
-  @Override public void onCreate(Bundle b){super.onCreate(b);show("Início");loadCatalog();}
+  @Override public void onCreate(Bundle b){super.onCreate(b);tv=isAndroidTV();if(tv)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);show("Início");loadCatalog();}
 
   // ===== helpers de UI =====
   TextView label(String s,int size,int color){
@@ -138,7 +143,7 @@ public class MainActivity extends Activity {
     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     webScreen=null;playing=false;page=p;
     root=column();root.setBackgroundColor(bg);
-    root.setPadding(d(20),d(12),d(20),d(12));setContentView(root);
+    root.setPadding(d(tv?20:8),d(12),d(tv?20:8),d(8));setContentView(root);
 
     // header estilo web
     LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
@@ -147,11 +152,12 @@ public class MainActivity extends Activity {
     ss.setSpan(new ForegroundColorSpan(Color.WHITE),0,ss.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     title.setText(ss);title.setTextSize(20);title.setTypeface(null,Typeface.BOLD);
     title.setPadding(d(4),0,d(16),0);header.addView(title);
-    TextView st=label(status,13,0xff22c55e);header.addView(st);
-    root.addView(header);
+    TextView st=label(status,13,0xff22c55e);if(tv)header.addView(st);
+    root.addView(header);if(!tv)root.addView(label(status,12,muted));
 
     LinearLayout body=new LinearLayout(this);
     root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+    if(tv){
     ScrollView menuScroll=new ScrollView(this);body.addView(menuScroll,new LinearLayout.LayoutParams(d(180),-1));
     menuScroll.setBackground(shape(bg2,0));
     LinearLayout.LayoutParams ms=(LinearLayout.LayoutParams)menuScroll.getLayoutParams();
@@ -161,6 +167,7 @@ public class MainActivity extends Activity {
       Button b=button(m,m.equals(p)?accent:bg2,()->show(m));
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,d(42));
       lp.setMargins(0,d(3),0,d(3));nav.addView(b,lp);
+    }
     }
     ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     main=column();scroll.addView(main);
@@ -224,7 +231,13 @@ public class MainActivity extends Activity {
         LinearLayout g=column();main.addView(g);grid(g,"");
       }
     }
-    nav.getChildAt(0).requestFocus();
+    if(tv){nav.getChildAt(0).requestFocus();}else{
+      LinearLayout bottom=new LinearLayout(this);bottom.setBackgroundColor(bg2);
+      String[] tabs={"Início","Todos","Pesquisar","Favoritos","Mais"};
+      String[] titles={"⌂\nInício","▦\nTodos","⌕\nBuscar","☆\nFavoritos","⋯\nMais"};
+      for(int j=0;j<tabs.length;j++){final String tab=tabs[j];Button b=button(titles[j],p.equals(tab)?accent:bg2,()->{if(tab.equals("Mais"))new android.app.AlertDialog.Builder(this).setTitle("Categorias e configurações").setItems(MENU,(dialog,which)->show(MENU[which])).show();else show(tab);});b.setTextSize(12);bottom.addView(b,new LinearLayout.LayoutParams(0,d(58),1));}
+      root.addView(bottom);
+    }
   }
 
   int countCat(String p){int c=0;for(int i=0;i<names.length;i++)if(matches(i,p))c++;return c;}
@@ -238,8 +251,8 @@ public class MainActivity extends Activity {
       String hay=(names[i]+" "+cats[i]+" "+(current==null?"":current[i])).toLowerCase(java.util.Locale.ROOT);
       if(!q.isEmpty()&&!hay.contains(q.toLowerCase(java.util.Locale.ROOT)))continue;
       final int index=i;
-      if(count++%3==0){row=new LinearLayout(this);parent.addView(row);}
-      row.addView(channelCard(index),new LinearLayout.LayoutParams(0,-2,1));
+      if(count++%(tv?3:2)==0){row=new LinearLayout(this);parent.addView(row);}
+      LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.setMargins(d(3),d(3),d(3),d(3));row.addView(channelCard(index),cp);
     }
     if(count==0)parent.addView(label("Nenhum canal encontrado 😕",16,muted));
   }
@@ -255,7 +268,7 @@ public class MainActivity extends Activity {
     int shown=0;
     for(int i=0;i<names.length;i++){
       if(!matches(i,category))continue;shown++;
-      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(d(200),-2);
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(d(tv?200:155),-2);
       lp.setMargins(d(6),d(6),d(6),d(6));row.addView(channelCard(i),lp);
     }
     if(shown==0)parent.addView(label("Nenhum canal nesta categoria",14,muted));
@@ -317,7 +330,7 @@ public class MainActivity extends Activity {
       main.addView(watch);
       if(altEmbed!=null&&!altEmbed[i].isEmpty())
         main.addView(button("Servidor alternativo",cardC,()->webPlayer(names[i],altEmbed[i])));
-      watch.requestFocus();
+      if(tv)watch.requestFocus();
     }else{
       main.addView(label("Transmissão indisponível no momento",14,muted));
     }
