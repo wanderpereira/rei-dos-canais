@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import android.text.*;
+import android.text.style.ForegroundColorSpan;
 
 public class MainActivity extends Activity {
   // ===== Tema "Rei dos Canais" (layout web) =====
