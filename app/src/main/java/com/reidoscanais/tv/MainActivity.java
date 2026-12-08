@@ -11,6 +11,7 @@ import android.text.*;
 
 public class MainActivity extends Activity {
   final int gold=0xffedbd54, bg=0xff101010;
+  static final String GLOBOSP_URL="https://rdcanais.run/globosp";
   LinearLayout root,main,nav;
   String page="Início";
   String[] names={"Arena Sports","Cine Max","News 24","Mundo Kids","Nature","Music Live","Studio Series","Cinema Classics","Drama Studio"};
@@ -47,6 +48,9 @@ public class MainActivity extends Activity {
 
   VideoView video;
   android.webkit.WebView testWeb;
+  LinearLayout webScreen;
+  View customView;
+  android.webkit.WebChromeClient.CustomViewCallback customCb;
 
   int d(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
   @Override public void onCreate(Bundle b){super.onCreate(b);show("Início");loadCatalog();}
@@ -67,8 +71,11 @@ public class MainActivity extends Activity {
   }
   boolean favorite(int i){return getPreferences(0).getBoolean(key(i),false);}
   void show(String p){
+    if(customView!=null){if(customCb!=null)customCb.onCustomViewHidden();customView=null;customCb=null;}
     if(testWeb!=null){testWeb.stopLoading();testWeb.destroy();testWeb=null;}
     if(video!=null){video.stopPlayback();video=null;}
+    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    webScreen=null;
     playing=false;page=p;root=column();root.setBackgroundColor(bg);
     root.setPadding(d(20),d(12),d(20),d(12));setContentView(root);
     root.addView(label("♛  REI DOS CANAIS   ·   ANDROID TV",23,gold));
@@ -85,7 +92,7 @@ public class MainActivity extends Activity {
     main.addView(label(status,14,gold));
     main.addView(label(p.equals("Início")?"Seu próximo canal está aqui.":p,25,Color.WHITE));
     if(p.equals("Configurações")){
-      main.addView(label("Versão 1.1 · Catálogo e EPG · Vídeo público de teste",18,Color.WHITE));
+      main.addView(label("Versão 1.2 · Catálogo e EPG · Vídeo público de teste",18,Color.WHITE));
       main.addView(button("Atualizar catálogo",0xff33343b,()->loadCatalog()));
       main.addView(button("Testar WebView",0xff33343b,()->webTest()));
     } else if(p.equals("Pesquisar")){
@@ -99,15 +106,21 @@ public class MainActivity extends Activity {
     } else {
       if(p.equals("Início")){
         LinearLayout hero=column();hero.setBackground(shape(0xff30291b,false));hero.setPadding(d(18),d(12),d(18),d(12));
-        hero.addView(label("EM DESTAQUE · DEMONSTRAÇÃO",14,gold));
+        hero.addView(label("EM DESTAQUE",14,gold));
         hero.addView(label("O melhor do entretenimento",32,Color.WHITE));
         hero.addView(label("Explore esportes, filmes e séries.",18,Color.WHITE));
-        hero.addView(button("▶ Assistir demonstração",0xff77602d,()->play()));
+        hero.addView(button("▶ Globo SP ao vivo",0xff77602d,()->webPlayer("Globo SP",GLOBOSP_URL)));
+        hero.addView(button("▶ Assistir demonstração",0xff33343b,()->play()));
         main.addView(hero);
         for(String category:new String[]{"Esportes","Filmes","Séries","Documentários"}){main.addView(label(category,22,Color.WHITE));rail(main,category);}
       }else if(p.equals("Esportes")||p.equals("Filmes")||p.equals("Séries")){
         main.addView(label("Em destaque",22,gold));rail(main,p);
-      }else{main.addView(label("Canais",16,gold));cards(main,"");}
+      }else{
+        if(p.equals("TV ao vivo")){
+          main.addView(button("▶ Globo SP ao vivo",0xff77602d,()->webPlayer("Globo SP",GLOBOSP_URL)));
+        }
+        main.addView(label("Canais",16,gold));cards(main,"");
+      }
     }
     nav.getChildAt(0).requestFocus();
   }
@@ -144,6 +157,59 @@ public class MainActivity extends Activity {
     }));
     main.addView(button("Voltar",0xff33343b,()->show(page)));play.requestFocus();
   }
+
+  // Player WebView: carrega a página do canal dentro do app
+  void webPlayer(String title,String url){
+    playing=true;
+    if(testWeb!=null){testWeb.stopLoading();testWeb.destroy();testWeb=null;}
+    if(video!=null){video.stopPlayback();video=null;}
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    LinearLayout screen=column();screen.setBackgroundColor(Color.BLACK);webScreen=screen;setContentView(screen);
+    Button back=button("Voltar ao catálogo",0xff33343b,()->show(page));
+    screen.addView(back);
+    TextView info=label(title+" · carregando...",16,Color.WHITE);screen.addView(info);
+    final android.webkit.WebView web=new android.webkit.WebView(this);
+    testWeb=web;
+    web.setBackgroundColor(Color.BLACK);
+    screen.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+    android.webkit.WebSettings s=web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setJavaScriptCanOpenWindowsAutomatically(false);
+    s.setSupportMultipleWindows(false);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    s.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+    web.setWebChromeClient(new android.webkit.WebChromeClient(){
+      @Override public void onShowCustomView(View v,CustomViewCallback cb){
+        if(customView!=null){cb.onCustomViewHidden();return;}
+        customView=v;customCb=cb;setContentView(v);v.requestFocus();
+      }
+      @Override public void onHideCustomView(){exitFullscreen();}
+    });
+    web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v,android.webkit.WebResourceRequest req){
+        if(!req.isForMainFrame())return false;
+        String h=req.getUrl().getHost();
+        // bloqueia redirecionamentos/popups da página principal para outros domínios
+        return !(h!=null&&(h.equals("rdcanais.run")||h.endsWith(".rdcanais.run")));
+      }
+      @Override public void onPageFinished(android.webkit.WebView v,String u){info.setText(title+" · ao vivo");}
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest req,android.webkit.WebResourceError err){
+        if(req.isForMainFrame())info.setText("Erro ao carregar: "+err.getDescription());
+      }
+    });
+    web.loadUrl(url);
+    web.requestFocus();
+  }
+  void exitFullscreen(){
+    if(customView==null)return;
+    if(customCb!=null)customCb.onCustomViewHidden();
+    customView=null;customCb=null;
+    if(webScreen!=null){setContentView(webScreen);if(testWeb!=null)testWeb.requestFocus();}
+  }
+
   void webTest(){
     playing=true;
     LinearLayout screen=column();screen.setBackgroundColor(Color.BLACK);setContentView(screen);
@@ -177,6 +243,14 @@ public class MainActivity extends Activity {
       show(page);return true;
     });video.start();video.requestFocus();
   }
-  @Override public void onBackPressed(){show(page.equals("Início")?"Início":page);}
+  @Override public void onBackPressed(){
+    if(customView!=null){exitFullscreen();return;}
+    show(page.equals("Início")?"Início":page);
+  }
   @Override protected void onStop(){super.onStop();if(video!=null)video.pause();if(testWeb!=null)testWeb.onPause();}
+  @Override protected void onStart(){super.onStart();if(testWeb!=null)testWeb.onResume();}
+  @Override protected void onDestroy(){
+    if(testWeb!=null){testWeb.destroy();testWeb=null;}
+    super.onDestroy();
+  }
 }
