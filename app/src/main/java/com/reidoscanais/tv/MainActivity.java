@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
   boolean playing=false;
 
   java.util.HashMap<String,Bitmap> imgCache=new java.util.HashMap<>();
+  final java.util.concurrent.ExecutorService logoExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
 
   void loadCatalog(){
     new Thread(()->{
@@ -116,7 +117,7 @@ public class MainActivity extends Activity {
     iv.setVisibility(View.VISIBLE);iv.setTag(url);
     Bitmap b;synchronized(imgCache){b=imgCache.get(url);}
     if(b!=null){iv.setImageBitmap(b);return;}
-    new Thread(()->{
+    logoExecutor.execute(()->{
       Bitmap bm=null;
       try{
         java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
@@ -124,10 +125,10 @@ public class MainActivity extends Activity {
         bm=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();
       }catch(Exception ignored){}
       if(bm==null)return;
-      synchronized(imgCache){if(imgCache.size()>400)imgCache.clear();imgCache.put(url,bm);}
+      synchronized(imgCache){if(imgCache.size()>=64)imgCache.clear();imgCache.put(url,bm);}
       Bitmap fbm=bm;
       runOnUiThread(()->{if(url.equals(iv.getTag())&&!isFinishing()&&!isDestroyed())iv.setImageBitmap(fbm);});
-    }).start();
+    });
   }
 
   // ===== telas =====
@@ -253,8 +254,8 @@ public class MainActivity extends Activity {
 
     TextView name=label(names[i],14,textC);
     name.setTypeface(null,Typeface.BOLD);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);
-    LinearLayout.LayoutParams nl=(LinearLayout.LayoutParams)name.getLayoutParams();
-    nl.setMargins(0,d(8),0,0);c.addView(name);
+    LinearLayout.LayoutParams nl=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+    nl.setMargins(0,d(8),0,0);c.addView(name,nl);
 
     TextView live=label("● AO VIVO · "+(quality==null?"TV":quality[i]),11,0xff22c55e);
     live.setPadding(d(12),d(2),d(12),d(2));c.addView(live);
@@ -365,6 +366,7 @@ public class MainActivity extends Activity {
   @Override protected void onStart(){super.onStart();if(testWeb!=null)testWeb.onResume();}
   @Override protected void onDestroy(){
     if(testWeb!=null){testWeb.destroy();testWeb=null;}
+    logoExecutor.shutdownNow();
     super.onDestroy();
   }
 }
