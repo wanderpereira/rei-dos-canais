@@ -195,7 +195,11 @@ public class MainActivity extends Activity {
     }else{
       if(!p.equals("Favoritos")){
         main.addView(label(p+" · "+countCat(p)+" canal(is)",14,muted));
-        rail(main,p);
+        if(p.equals("Todos")){
+          LinearLayout g=column();main.addView(g);grid(g,"");
+        }else{
+          rail(main,p);
+        }
       }
       if(p.equals("Favoritos")){
         main.addView(label("Meus favoritos ★",20,textC));
