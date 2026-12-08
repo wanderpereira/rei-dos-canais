@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
   String key(int i){return ids==null?"fav"+i:"channel:"+ids[i];}
 
   VideoView video;
+  android.webkit.WebView testWeb;
 
   int d(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
   @Override public void onCreate(Bundle b){super.onCreate(b);show("Início");loadCatalog();}
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
   }
   boolean favorite(int i){return getPreferences(0).getBoolean(key(i),false);}
   void show(String p){
+    if(testWeb!=null){testWeb.stopLoading();testWeb.destroy();testWeb=null;}
     if(video!=null){video.stopPlayback();video=null;}
     playing=false;page=p;root=column();root.setBackgroundColor(bg);
     root.setPadding(d(20),d(12),d(20),d(12));setContentView(root);
@@ -85,6 +87,7 @@ public class MainActivity extends Activity {
     if(p.equals("Configurações")){
       main.addView(label("Versão 1.1 · Catálogo e EPG · Vídeo público de teste",18,Color.WHITE));
       main.addView(button("Atualizar catálogo",0xff33343b,()->loadCatalog()));
+      main.addView(button("Testar WebView",0xff33343b,()->webTest()));
     } else if(p.equals("Pesquisar")){
       EditText e=new EditText(this);e.setSingleLine();e.setHint("Nome ou categoria");main.addView(e);
       LinearLayout results=column();main.addView(results);cards(results,"");
@@ -141,6 +144,23 @@ public class MainActivity extends Activity {
     }));
     main.addView(button("Voltar",0xff33343b,()->show(page)));play.requestFocus();
   }
+  void webTest(){
+    playing=true;
+    LinearLayout screen=column();screen.setBackgroundColor(Color.BLACK);setContentView(screen);
+    screen.addView(button("Voltar ao catálogo",0xff33343b,()->show(page)));
+    TextView info=label("Teste WebView · vídeo público",16,Color.WHITE);screen.addView(info);
+    testWeb=new android.webkit.WebView(this);
+    screen.addView(testWeb,new LinearLayout.LayoutParams(-1,0,1));
+    testWeb.getSettings().setJavaScriptEnabled(true);
+    testWeb.getSettings().setDomStorageEnabled(true);
+    testWeb.getSettings().setAllowFileAccess(false);
+    testWeb.getSettings().setAllowContentAccess(false);
+    testWeb.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest req,android.webkit.WebResourceError err){if(req.isForMainFrame())info.setText("Erro WebView: "+err.getDescription());}
+    });
+    testWeb.loadDataWithBaseURL("https://storage.googleapis.com/","<!doctype html><html><body style='background:#111;color:white'><h2>Teste de reprodução HTML5</h2><video controls width='95%' src='https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'></video></body></html>","text/html","UTF-8",null);
+    testWeb.requestFocus();
+  }
   void play(){
     playing=true;LinearLayout screen=column();screen.setBackgroundColor(Color.BLACK);setContentView(screen);
     screen.addView(button("Voltar ao catálogo",0xff33343b,()->show(page)));
@@ -158,5 +178,5 @@ public class MainActivity extends Activity {
     });video.start();video.requestFocus();
   }
   @Override public void onBackPressed(){show(page.equals("Início")?"Início":page);}
-  @Override protected void onStop(){super.onStop();if(video!=null)video.pause();}
+  @Override protected void onStop(){super.onStop();if(video!=null)video.pause();if(testWeb!=null)testWeb.onPause();}
 }
